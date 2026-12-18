@@ -1,7 +1,15 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
+    <!-- Google Analytics 4 -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-J43XDCF5CH"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-J43XDCF5CH', { debug_mode: true });
+  </script>
+<meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="RecipeHub — каталог простых и вкусных рецептов на каждый день.">
   <title>RecipeHub — найди свой рецепт</title>
@@ -140,6 +148,13 @@
 </div>
 
 <script>
+// Отправка событий в Google Analytics 4.
+function sendGAEvent(eventName, parameters = {}) {
+  if (typeof window.gtag === "function") {
+    window.gtag("event", eventName, parameters);
+  }
+}
+
 const recipes = [
   {id:"recipe_001",name:"Паста с томатами",category:"Основные блюда",time:25,level:"Легко",desc:"Нежная паста с сочными томатами, чесноком и свежим базиликом.",image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=85",ingredients:["Паста — 200 г","Помидоры черри — 200 г","Чеснок — 2 зубчика","Оливковое масло — 2 ст. л.","Базилик, соль и перец"],steps:["Отварите пасту в подсоленной воде до состояния al dente.","Обжарьте измельчённый чеснок на оливковом масле.","Добавьте томаты и готовьте 5–7 минут.","Смешайте соус с пастой, добавьте базилик и подавайте."]},
   {id:"recipe_002",name:"Панкейки с ягодами",category:"Завтраки",time:20,level:"Легко",desc:"Пышные панкейки с мягкой текстурой и свежими ягодами.",image:"https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=900&q=85",ingredients:["Мука — 180 г","Молоко — 200 мл","Яйцо — 1 шт.","Разрыхлитель — 1 ч. л.","Ягоды и мёд для подачи"],steps:["Смешайте муку, разрыхлитель и щепотку соли.","Добавьте молоко и яйцо, перемешайте до однородности.","Выпекайте небольшие панкейки на сухой сковороде.","Подавайте с ягодами и мёдом."]},
@@ -191,9 +206,18 @@ function toggleFavorite(id) {
   favorites = wasSaved ? favorites.filter(x => x !== id) : [...favorites, id];
   localStorage.setItem("recipehub_favorites", JSON.stringify(favorites));
   renderRecipes();
-  // События save_recipe и remove_saved_recipe будут подключены на этапе настройки GA4.
+
+  const recipe = recipes.find(x => x.id === id);
+  if (recipe) {
+    const eventName = wasSaved ? "remove_saved_recipe" : "save_recipe";
+    sendGAEvent(eventName, {
+      recipe_id: recipe.id,
+      recipe_name: recipe.name,
+      category: recipe.category
+    });
+  }
 }
-function openRecipe(id) {
+function openRecipe(id, trackSelection = true) {
   const r = recipes.find(x => x.id === id);
   if (!r) return;
   document.getElementById("modalContent").innerHTML = `
@@ -206,7 +230,13 @@ function openRecipe(id) {
     </div>`;
   modal.classList.add("open");
   document.body.style.overflow = "hidden";
-  // Событие select_content будет подключено на этапе настройки GA4.
+
+  if (trackSelection) {
+    sendGAEvent("select_content", {
+      content_type: "recipe",
+      item_id: r.id
+    });
+  }
 }
 function closeModal() {
   modal.classList.remove("open");
@@ -230,7 +260,13 @@ document.getElementById("searchForm").addEventListener("submit", e => {
   e.preventDefault();
   showingFavorites = false;
   renderRecipes();
-  // Событие search будет подключено на этапе настройки GA4.
+
+  const searchTerm = searchInput.value.trim();
+  if (searchTerm) {
+    sendGAEvent("search", {
+      search_term: searchTerm
+    });
+  }
 });
 searchInput.addEventListener("input", () => { if (!showingFavorites) renderRecipes(); });
 document.getElementById("favoritesNav").addEventListener("click", () => {
@@ -243,14 +279,36 @@ document.getElementById("favoritesNav").addEventListener("click", () => {
 document.getElementById("modalContent").addEventListener("click", async e => {
   if (e.target.closest("#closeModal")) closeModal();
   const fav = e.target.closest("[data-modal-favorite]");
-  if (fav) { toggleFavorite(fav.dataset.modalFavorite); openRecipe(fav.dataset.modalFavorite); }
+  if (fav) { toggleFavorite(fav.dataset.modalFavorite); openRecipe(fav.dataset.modalFavorite, false); }
   const share = e.target.closest("[data-share]");
   if (share) {
     const r = recipes.find(x => x.id === share.dataset.share);
+    if (!r) return;
+
     try {
-      if (navigator.share) await navigator.share({title:r.name, text:r.desc, url:location.href});
-      else { await navigator.clipboard.writeText(location.href); share.textContent = "Ссылка скопирована"; }
-    } catch (err) { /* Пользователь мог закрыть системное окно отправки. */ }
+      if (navigator.share) {
+        await navigator.share({
+          title: r.name,
+          text: r.desc,
+          url: location.href
+        });
+        sendGAEvent("share", {
+          method: "native_share",
+          content_type: "recipe",
+          item_id: r.id
+        });
+      } else {
+        await navigator.clipboard.writeText(location.href);
+        share.textContent = "Ссылка скопирована";
+        sendGAEvent("share", {
+          method: "copy_link",
+          content_type: "recipe",
+          item_id: r.id
+        });
+      }
+    } catch (err) {
+      // Отмена системного меню или ошибка копирования не считается успешным share.
+    }
   }
 });
 modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
