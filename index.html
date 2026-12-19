@@ -2,16 +2,13 @@
 <html lang="ru">
 <head>
     <!-- Google Analytics 4 -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-J43XDCF5CH"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag() {
-            dataLayer.push(arguments);
-        }
-gtag('config', 'G-J43XDCF5CH', {
-    debug_mode: true
-});
-    </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-J43XDCF5CH"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-J43XDCF5CH', { debug_mode: true });
+  </script>
 <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="RecipeHub — каталог простых и вкусных рецептов на каждый день.">
@@ -154,7 +151,12 @@ gtag('config', 'G-J43XDCF5CH', {
 // Отправка событий в Google Analytics 4.
 function sendGAEvent(eventName, parameters = {}) {
   if (typeof window.gtag === "function") {
-    window.gtag("event", eventName, parameters);
+    window.gtag("event", eventName, {
+      ...parameters,
+      debug_mode: true
+    });
+  } else {
+    console.warn("Google Analytics ещё не загружен. Событие не отправлено:", eventName);
   }
 }
 
